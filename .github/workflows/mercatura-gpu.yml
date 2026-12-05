@@ -194,7 +194,7 @@ jobs:
           "CUDA_PATH_V12_8=$cudaRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "CudaToolkitDir=$cudaRoot\" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Configure Windows GUI and CUDA sm_50
-        timeout-minutes: 45
+        timeout-minutes: 120
         run: |
           $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
           "Configure CUDA_PATH=$env:CUDA_PATH"
