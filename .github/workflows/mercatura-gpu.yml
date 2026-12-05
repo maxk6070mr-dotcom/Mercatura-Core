@@ -154,6 +154,10 @@ jobs:
         with:
           path: .vcpkg-cache
           key: mercatura-sm50-vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg*.json', 'CMakePresets.json', 'contrib/vcpkg-ports/**') }}
+      - name: Initialize vcpkg binary cache directory
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          if (!(Test-Path $env:VCPKG_DEFAULT_BINARY_CACHE -PathType Container)) { throw "vcpkg cache directory was not created: $env:VCPKG_DEFAULT_BINARY_CACHE" }
       - name: Configure Windows GUI and CUDA sm_50
         run: |
           $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
