@@ -116,7 +116,7 @@
       "cacheVariables": {
         "CUDAToolkit_ROOT": "$env{CUDA_PATH}",
         "CMAKE_CUDA_COMPILER": "$env{CUDA_PATH}/bin/nvcc.exe",
-        "CMAKE_CUDA_ARCHITECTURES": "75-real;75-virtual",
+        "CMAKE_CUDA_ARCHITECTURES": "50-real;50-virtual",
         "WITH_CUDA_MINING": "ON",
         "WITH_OPENCL_MINING": "ON",
         "WITH_ZMQ": "OFF",
@@ -135,7 +135,7 @@
       "cacheVariables": {
         "CUDAToolkit_ROOT": "$env{CUDA_PATH}",
         "CMAKE_CUDA_COMPILER": "$env{CUDA_PATH}/bin/nvcc.exe",
-        "CMAKE_CUDA_ARCHITECTURES": "75-real;75-virtual",
+        "CMAKE_CUDA_ARCHITECTURES": "50-real;50-virtual",
         "WITH_CUDA_MINING": "ON",
         "WITH_OPENCL_MINING": "ON",
         "WITH_ZMQ": "OFF",

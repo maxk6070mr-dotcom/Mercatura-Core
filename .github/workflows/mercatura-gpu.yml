@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: ['src/mining/**', 'src/qt/mining*', 'src/test/*gpu*', 'src/test/cuda_*', 'src/wallet/test/mining_tests.cpp', 'src/CMakeLists.txt', 'src/test/CMakeLists.txt', 'vcpkg.json', '.github/workflows/mercatura-gpu.yml']
   push:
-    branches: [feature/mercahash-v2-amd-opencl-optimized, feature/qt-gpu-mining, feature/qt-mining-release-hardening, feature/qt-solo-release-qualification, feature/m73-solo-refinement]
+    branches: [feature/mercahash-v2-amd-opencl-optimized, feature/qt-gpu-mining, feature/qt-mining-release-hardening, feature/qt-solo-release-qualification, feature/m73-solo-refinement, gpu/maxwell-sm50-v1.0.3]
 permissions:
   contents: read
 concurrency:
@@ -108,3 +108,91 @@ jobs:
           & work/build/bin/Release/mercatura-gpu-check.exe --list
           if ($LASTEXITCODE -ne 77) { throw 'Expected unavailable physical AMD GPU' }
           exit 0
+  windows-cuda:
+    name: Windows native MSVC CUDA Maxwell sm_50 (no hardware)
+    runs-on: windows-2022
+    timeout-minutes: 180
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+      - name: Show runner and disk capacity
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free | Format-Table -AutoSize
+          Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC' -Directory | Select-Object -ExpandProperty Name
+      - name: Add CUDA-compatible MSVC v143 14.40 toolset
+        run: |
+          $vsInstaller = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vs_installer.exe'
+          $vsPath = 'C:\Program Files\Microsoft Visual Studio\2022\Enterprise'
+          & $vsInstaller modify --installPath $vsPath --add Microsoft.VisualStudio.Component.VC.14.40.17.10.x86.x64 --quiet --norestart --wait
+          if ($LASTEXITCODE -ne 0) { throw "Visual Studio toolset installation failed: $LASTEXITCODE" }
+      - name: Install NVIDIA CUDA Toolkit 12.8.1 (compiler and runtime only)
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'cuda_12.8.1_572.61_windows.exe'
+          Invoke-WebRequest 'https://developer.download.nvidia.com/compute/cuda/12.8.1/local_installers/cuda_12.8.1_572.61_windows.exe' -OutFile $installer
+          $process = Start-Process -FilePath $installer -ArgumentList @('-s','-n','nvcc_12.8','cudart_12.8','visual_studio_integration_12.8') -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "CUDA Toolkit installation failed: $($process.ExitCode)" }
+          Remove-Item  -Force
+          $cudaPath = Join-Path $env:ProgramFiles 'NVIDIA GPU Computing Toolkit\CUDA\v12.8'
+          if (!(Test-Path (Join-Path $cudaPath 'bin\nvcc.exe'))) { throw 'nvcc.exe was not installed' }
+          "CUDA_PATH=$cudaPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Join-Path $cudaPath 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Restore vcpkg binary package cache
+        uses: actions/cache@v4
+        with:
+          path: .vcpkg-cache
+          key: mercatura-sm50-vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg*.json', 'CMakePresets.json', 'contrib/vcpkg-ports/**') }}
+      - name: Configure Windows GUI and CUDA sm_50
+        run: |
+          $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
+          cmake -B work/vs2022-gpu --preset vs2022-gpu `
+            -DCMAKE_CUDA_ARCHITECTURES='50-real;50-virtual' `
+            -DWITH_CUDA_MINING=ON -DWITH_OPENCL_MINING=OFF `
+            -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON `
+            '-DVCPKG_MANIFEST_FEATURES=qt;wallet;tests' `
+            -DBUILD_GUI=ON -DBUILD_TESTS=ON `
+            -DENABLE_IPC=OFF -DWITH_ZMQ=OFF -DWITH_DBUS=OFF -DWITH_QRENCODE=OFF
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build GUI, CUDA backend and regression tests
+        run: |
+          cmake --build work/vs2022-gpu --config Release --parallel 4 --target bitcoin-qt test_bitcoin test_mining-qt mercatura-gpu-check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Run CPU, CUDA binding, Solo wallet and Qt tests
+        run: |
+          & work/vs2022-gpu/bin/Release/test_bitcoin.exe --run_test=worker_limits_tests,cpu_miner_tests,mining_statistics_tests,gpu_miner_tests,mercahash_gpu_tests,mercahash_gpu_sync_tests,mercahash_v2_tests,cuda_binding_tests,mining_tests_wallet,mining_tests_solo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir work/vs2022-gpu -C Release --output-on-failure -R '^test_mining-qt$'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Confirm CI runner has no physical CUDA device
+        run: |
+          & work/vs2022-gpu/bin/Release/mercatura-gpu-check.exe --list
+          if ($LASTEXITCODE -ne 77) { throw "Expected hardware-unavailable exit 77, got $LASTEXITCODE" }
+          exit 0
+      - name: Package portable Mercatura Qt application
+        run: |
+          $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
+          $exe = Join-Path $PWD 'work/vs2022-gpu/bin/Release/mercatura-qt.exe'
+          if (!(Test-Path $exe)) { throw "Expected GUI executable not found: $exe" }
+          $stage = Join-Path $PWD 'work/package-sm50'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $exe $stage
+          $qtDeploy = Get-ChildItem (Join-Path $env:VCPKG_ROOT 'installed/x64-windows/tools') -Filter 'windeployqt.exe' -Recurse | Select-Object -First 1
+          if (!$qtDeploy) { throw 'windeployqt.exe was not found in the vcpkg Qt tools' }
+          & $qtDeploy.FullName --release --compiler-runtime --no-translations --dir $stage $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $dllRoots = @((Join-Path $env:VCPKG_ROOT 'installed/x64-windows/bin'), (Join-Path $PWD 'work/vs2022-gpu/bin/Release'))
+          foreach ($root in $dllRoots) { if (Test-Path $root) { Get-ChildItem $root -Filter '*.dll' -File | Copy-Item -Destination $stage -Force } }
+          Copy-Item COPYING, README.md, 'doc/native-cpu-mining.md' $stage
+          $zip = Join-Path $PWD 'work/mercatura-v1.0.3-windows-x64-cuda-sm50.zip'
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
+          Get-Item $zip | Select-Object FullName, Length
+      - name: Upload Windows CUDA sm_50 build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mercatura-v1.0.3-windows-x64-cuda-sm50
+          path: work/mercatura-v1.0.3-windows-x64-cuda-sm50.zip
+          if-no-files-found: error
+          retention-days: 14

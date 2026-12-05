@@ -38,13 +38,13 @@ if(WITH_CUDA_MINING)
     if(NOT "$ENV{CUDAARCHS}" STREQUAL "")
       set(CMAKE_CUDA_ARCHITECTURES "$ENV{CUDAARCHS}")
     else()
-      set(CMAKE_CUDA_ARCHITECTURES 75-real 75-virtual)
+      set(CMAKE_CUDA_ARCHITECTURES 50-real 50-virtual)
     endif()
   endif()
-  # Default to Turing and newer, including forward-compatible PTX. CUDA 12
-  # builds can explicitly include 52/60/61 for older devices. The configured
-  # minimum must be reflected in discovery rather than advertising unsupported
-  # binaries to an older physical device.
+  # Default to Maxwell and newer, including forward-compatible PTX. CUDA 12.8
+  # is required for sm_50; CUDA 13 removed support for pre-Turing targets. The
+  # configured minimum must be reflected in discovery rather than advertising
+  # unsupported binaries to an older physical device.
   set(MERCATURA_CUDA_MIN_ARCH 999)
   set(MERCATURA_CUDA_MIN_PTX_ARCH 999)
   foreach(architecture IN LISTS CMAKE_CUDA_ARCHITECTURES)
