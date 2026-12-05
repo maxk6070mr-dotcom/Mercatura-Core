@@ -129,7 +129,7 @@ jobs:
           $vsPath = 'C:\Program Files\Microsoft Visual Studio\2022\Enterprise'
           if (!(Test-Path $vsInstaller)) { throw "Visual Studio Installer not found: $vsInstaller" }
           if (!(Test-Path $vsPath)) { throw "Visual Studio 2022 installation not found: $vsPath" }
-          $install = Start-Process -FilePath $vsInstaller -ArgumentList @('modify','--installPath',$vsPath,'--add','Microsoft.VisualStudio.Component.VC.14.40.17.10.x86.x64','--quiet','--norestart','--wait') -Wait -PassThru
+          $install = Start-Process -FilePath $vsInstaller -ArgumentList @('modify','--installPath',$vsPath,'--add','Microsoft.VisualStudio.Component.VC.14.40.17.10.x86.x64','--quiet','--norestart') -Wait -PassThru
           Write-Host "Visual Studio Installer exit code: $($install.ExitCode)"
           if ($install.ExitCode -notin @(0,3010)) { throw "Visual Studio toolset installation failed: $($install.ExitCode)" }
           $toolset = Get-ChildItem (Join-Path $vsPath 'VC\Tools\MSVC') -Directory | Where-Object { $_.Name -like '14.40*' } | Select-Object -First 1
