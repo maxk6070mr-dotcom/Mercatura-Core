@@ -481,7 +481,7 @@ __global__ void research_bind(mh_u64* states,mh_u64* scratchpad,unsigned count,u
 #include <stdexcept>
 #include <util/string.h>
 #ifndef MERCATURA_CUDA_MIN_ARCH
-#define MERCATURA_CUDA_MIN_ARCH 75
+#define MERCATURA_CUDA_MIN_ARCH 50
 #endif
 namespace mining
 {
