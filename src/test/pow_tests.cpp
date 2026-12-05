@@ -20,6 +20,7 @@
 #include <limits>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 BOOST_FIXTURE_TEST_SUITE(pow_tests, BasicTestingSetup)
@@ -1434,9 +1435,9 @@ BOOST_AUTO_TEST_CASE(mercahash_genesis_vectors)
             26616U,
             0x1f00ffffU,
             1,
-            uint256{"e10822155d7901d42232ed8a75eff88ab6016a8aac7805d6fa9012ccb952f3e3"},
-            uint256{"b0c99eda385fbc3314f2e877cb2a563ad9d22d6dd18f80fac9653c2f65a8caa6"},
-            uint256{"00006ee96f02120302d8bd2adc28827f09a27fe15c873e9aae5ea3e3be64748c"},
+            uint256(std::string_view{"e10822155d7901d42232ed8a75eff88ab6016a8aac7805d6fa9012ccb952f3e3"}),
+            uint256(std::string_view{"b0c99eda385fbc3314f2e877cb2a563ad9d22d6dd18f80fac9653c2f65a8caa6"}),
+            uint256(std::string_view{"00006ee96f02120302d8bd2adc28827f09a27fe15c873e9aae5ea3e3be64748c"}),
         },
         {
             ChainType::TESTNET,
@@ -1445,9 +1446,9 @@ BOOST_AUTO_TEST_CASE(mercahash_genesis_vectors)
             57U,
             0x1f19bda3U,
             1,
-            uint256{"b3fc707c9a89dc45d1cf6a837284b22ad2b6fd41b99af601079db9dcbeff6920"},
-            uint256{"972c60904ed9f8acb6d426befd54796d2c925ced977692a749a8350928dd47bc"},
-            uint256{"0016f84bc09e3d3d2adb8b233789a9696fcde50dfa692da107328284903d7054"},
+            uint256(std::string_view{"b3fc707c9a89dc45d1cf6a837284b22ad2b6fd41b99af601079db9dcbeff6920"}),
+            uint256(std::string_view{"972c60904ed9f8acb6d426befd54796d2c925ced977692a749a8350928dd47bc"}),
+            uint256(std::string_view{"0016f84bc09e3d3d2adb8b233789a9696fcde50dfa692da107328284903d7054"}),
         },
         {
             ChainType::SIGNET,
@@ -1456,9 +1457,9 @@ BOOST_AUTO_TEST_CASE(mercahash_genesis_vectors)
             1U,
             0x207fffffU,
             1,
-            uint256{"eebe2b23469b0d91056cc9240387ba7ee601ce138160da3c508142e039e1f36b"},
-            uint256{"b750c920894b9f96090f1d5de2ccfe46a1a0745ad19d46633956c4192d156cca"},
-            uint256{"48039c73237474db04057290c45c574840f8561aa19e4c4e13418f9a6b9dbcc6"},
+            uint256(std::string_view{"eebe2b23469b0d91056cc9240387ba7ee601ce138160da3c508142e039e1f36b"}),
+            uint256(std::string_view{"b750c920894b9f96090f1d5de2ccfe46a1a0745ad19d46633956c4192d156cca"}),
+            uint256(std::string_view{"48039c73237474db04057290c45c574840f8561aa19e4c4e13418f9a6b9dbcc6"}),
         },
         {
             ChainType::REGTEST,
@@ -1467,9 +1468,9 @@ BOOST_AUTO_TEST_CASE(mercahash_genesis_vectors)
             1U,
             0x207fffffU,
             1,
-            uint256{"8e2308efb3a16b126e69444329cc0ed81bea0596e99db1032ccd750e7028f685"},
-            uint256{"f72f87b6fde6ba17583954c5c0ffec58909e4f49752ea7f125e4ecaf488ab83c"},
-            uint256{"5529a31aab49396a10b4a925d923b32241d330728e5cff33d39cbc6301769d11"},
+            uint256(std::string_view{"8e2308efb3a16b126e69444329cc0ed81bea0596e99db1032ccd750e7028f685"}),
+            uint256(std::string_view{"f72f87b6fde6ba17583954c5c0ffec58909e4f49752ea7f125e4ecaf488ab83c"}),
+            uint256(std::string_view{"5529a31aab49396a10b4a925d923b32241d330728e5cff33d39cbc6301769d11"}),
         },
     }};
 
