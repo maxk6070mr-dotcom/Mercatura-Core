@@ -327,8 +327,11 @@ std::string Capitalize(std::string str);
 std::optional<uint64_t> ParseByteUnits(std::string_view str, ByteUnit default_multiplier);
 
 namespace util {
-/** consteval version of HexDigit() without the lookup table. */
-consteval uint8_t ConstevalHexDigit(const char c)
+/** constexpr version of HexDigit() without the lookup table.
+ * constexpr (not consteval) so it can be called with runtime iterators
+ * in base_blob/uint256 hex constructors, while remaining usable in
+ * compile-time contexts such as detail::Hex. */
+constexpr uint8_t ConstevalHexDigit(const char c)
 {
     if (c >= '0' && c <= '9') return c - '0';
     if (c >= 'a' && c <= 'f') return c - 'a' + 0xa;
