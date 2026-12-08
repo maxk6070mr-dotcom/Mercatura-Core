@@ -219,7 +219,7 @@ jobs:
       - name: Run CPU, CUDA binding, Solo wallet and Qt tests
         timeout-minutes: 15
         run: |
-          & work/vs2022-gpu/bin/Release/test_bitcoin.exe --run_test=worker_limits_tests,cpu_miner_tests,mining_statistics_tests,gpu_miner_tests,mercahash_gpu_tests,mercahash_gpu_sync_tests,mercahash_v2_tests,cuda_binding_tests,mining_tests_wallet,mining_tests_solo
+          & work/vs2022-gpu/bin/Release/test_bitcoin.exe --run_test=worker_limits_tests,cpu_miner_tests,mining_statistics_tests,gpu_miner_tests,mercahash_gpu_tests,mercahash_gpu_sync_tests,mercahash_v2_tests,cuda_binding_tests,mining_tests_wallet,mining_tests_solo,threadpool_tests
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ctest --test-dir work/vs2022-gpu -C Release --output-on-failure -R '^test_mining-qt$'
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
