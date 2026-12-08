@@ -15,6 +15,7 @@
 #include <condition_variable>
 #include <functional>
 #include <future>
+#include <memory>
 #include <queue>
 #include <thread>
 #include <type_traits>
@@ -173,14 +174,18 @@ public:
     template <class F>
     [[nodiscard]] util::Expected<std::future<std::invoke_result_t<F>>, SubmitError> Submit(F&& fn) noexcept EXCLUSIVE_LOCKS_REQUIRED(!m_mutex)
     {
-        std::packaged_task<std::invoke_result_t<F>()> task{std::forward<F>(fn)};
-        auto future{task.get_future()};
+        using R = std::invoke_result_t<F>;
+        // MSVC 14.40 implements the packaged_task<void()> converting constructor
+        // via std::function, which requires a copy-constructible target. Keep
+        // the move-only R-typed task in a shared_ptr and enqueue a copyable adapter.
+        auto task = std::make_shared<std::packaged_task<R()>>(std::forward<F>(fn));
+        auto future{task->get_future()};
         {
             LOCK(m_mutex);
             if (m_workers.empty()) return util::Unexpected{SubmitError::Inactive};
             if (m_interrupt) return util::Unexpected{SubmitError::Interrupted};
 
-            m_work_queue.emplace(std::move(task));
+            m_work_queue.emplace([task = std::move(task)] { (*task)(); });
         }
         m_cv.notify_one();
         return {std::move(future)};
