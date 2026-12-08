@@ -5,7 +5,7 @@
 // runtime. No driver/device instructions execute in this separate test binary.
 #include <cuda_runtime.h>
 #ifndef MERCATURA_CUDA_MIN_ARCH
-#define MERCATURA_CUDA_MIN_ARCH 75
+#define MERCATURA_CUDA_MIN_ARCH 50
 #endif
 #include <mining/gpu_backend.h>
 

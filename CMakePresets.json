@@ -143,6 +143,41 @@
         "VCPKG_MANIFEST_NO_DEFAULT_FEATURES": "ON",
         "VCPKG_MANIFEST_FEATURES": "qt;wallet;tests;gpu-amd"
       }
+    },
+    {
+      "name": "vs2022-gpu-sm50",
+      "inherits": "vs2022-gpu",
+      "displayName": "VS2022 CUDA sm_50 (Maxwell/GeForce 840M)",
+      "description": "Windows native MSVC v143 + CUDA 12.8 for GeForce 840M (sm_50) CUDA-only",
+      "cacheVariables": {
+        "VCPKG_MANIFEST_FEATURES": "qt;wallet;tests",
+        "WITH_OPENCL_MINING": "OFF"
+      }
+    },
+    {
+      "name": "vs2022-gpu-sm50-static",
+      "inherits": "vs2022-gpu-static",
+      "displayName": "VS2022 CUDA sm_50 Static",
+      "description": "Static CUDA runtime for portable ZIP packaging (CUDA-only, no OpenCL)",
+      "cacheVariables": {
+        "VCPKG_MANIFEST_FEATURES": "qt;wallet;tests",
+        "WITH_OPENCL_MINING": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "vs2022-gpu-sm50-build",
+      "configurePreset": "vs2022-gpu-sm50",
+      "configuration": "Release",
+      "targets": [
+        "mercaturad",
+        "mercatura-cli",
+        "mercatura-qt",
+        "test_bitcoin",
+        "test_cuda_backend_host",
+        "mercatura-gpu-check"
+      ]
     }
   ]
 }
