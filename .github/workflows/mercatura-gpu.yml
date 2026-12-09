@@ -152,6 +152,7 @@ jobs:
           "CUDA_PATH=$cudaPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           (Join-Path $cudaPath 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
       - name: Restore vcpkg binary package cache
+        id: vcpkg-cache
         uses: actions/cache@v4
         with:
           path: .vcpkg-cache
@@ -284,3 +285,14 @@ jobs:
             work/vs2022-gpu/vcpkg-manifest-install.log
           if-no-files-found: warn
           retention-days: 7
+      # actions/cache only saves in a post step that is skipped when any
+      # earlier step fails. Save explicitly so a failing test does not throw
+      # away the 45-100 minute vcpkg/Qt build, and so the next retry starts
+      # from a warm cache instead of rebuilding under runner resource limits.
+      - name: Save vcpkg binary package cache
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .vcpkg-cache
+          key: mercatura-sm50-vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg*.json', 'CMakePresets.json', 'contrib/vcpkg-ports/**') }}
