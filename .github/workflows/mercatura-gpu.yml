@@ -255,10 +255,29 @@ jobs:
           $qtDeploy = Get-ChildItem (Join-Path $installed 'tools') -Filter 'windeployqt.exe' -Recurse | Select-Object -First 1
           if (!$qtDeploy) { throw 'windeployqt.exe was not found in the vcpkg Qt tools' }
           $env:PATH = "$(Join-Path $installed 'bin');$env:PATH"
-          & $qtDeploy.FullName --release --compiler-runtime --no-translations --dir $stage $exe
+          & $qtDeploy.FullName --release --no-compiler-runtime --no-translations --dir $stage $exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $dllRoots = @((Join-Path $installed 'bin'), (Join-Path $PWD 'work/vs2022-gpu/bin/Release'))
           foreach ($root in $dllRoots) { if (Test-Path $root) { Get-ChildItem $root -Filter '*.dll' -File | Copy-Item -Destination $stage -Force } }
+          # windeployqt release builds bundle vc_redist.x64.exe instead of the
+          # CRT DLLs. Deploy the app-local runtime explicitly so the ZIP is
+          # self-contained and does not require installing the redistributable.
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (!(Test-Path $vswhere)) { throw "vswhere.exe missing: $vswhere" }
+          $vsPath = & $vswhere -latest -version '[17.0,18.0)' -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (!$vsPath) { throw 'Visual Studio installation could not be located' }
+          $redistRoot = Join-Path $vsPath 'VC\Redist\MSVC'
+          $redist = Get-ChildItem $redistRoot -Directory | Where-Object { $_.Name -like '14.40.*' -and (Test-Path (Join-Path $_.FullName 'x64\Microsoft.VC143.CRT')) } | Select-Object -First 1
+          if (!$redist) {
+            $redist = Get-ChildItem $redistRoot -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'x64\Microsoft.VC143.CRT') } | Sort-Object Name -Descending | Select-Object -First 1
+          }
+          if (!$redist) { throw "MSVC x64 CRT redist not found under $redistRoot" }
+          $crt = Join-Path $redist.FullName 'x64\Microsoft.VC143.CRT'
+          Copy-Item (Join-Path $crt '*.dll') $stage -Force
+          foreach ($runtime in 'MSVCP140.dll','MSVCP140_ATOMIC_WAIT.dll','MSVCP140_1.dll','VCRUNTIME140.dll','VCRUNTIME140_1.dll') {
+            if (!(Test-Path (Join-Path $stage $runtime))) { throw "Required VC++ runtime was not deployed: $runtime" }
+          }
           Copy-Item COPYING, README.md, 'doc/native-cpu-mining.md' $stage
           $zip = Join-Path $PWD 'work/mercatura-v1.0.3-windows-x64-cuda-sm50.zip'
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
