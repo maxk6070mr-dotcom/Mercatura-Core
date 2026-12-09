@@ -221,8 +221,20 @@ jobs:
         run: |
           & work/vs2022-gpu/bin/Release/test_bitcoin.exe --run_test=worker_limits_tests,cpu_miner_tests,mining_statistics_tests,gpu_miner_tests,mercahash_gpu_tests,mercahash_gpu_sync_tests,mercahash_v2_tests,cuda_binding_tests,mining_tests_wallet,mining_tests_solo,threadpool_tests
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = Join-Path $PWD 'work/vs2022-gpu/bin/Release/test_mining-qt.exe'
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $exe))
+          $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+          $subsystem = [BitConverter]::ToUInt16($bytes, $pe + 0x5c)
+          "test_mining-qt PE subsystem=$subsystem (2=GUI, 3=console)"
           ctest --test-dir work/vs2022-gpu -C Release --output-on-failure -R '^test_mining-qt$'
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $testExitCode = $LASTEXITCODE
+          $testLog = 'work/vs2022-gpu/src/qt/test/test_mining-qt.log'
+          if (Test-Path $testLog) {
+            Get-Content $testLog -Tail 400
+          } else {
+            "QTest log not found at $testLog"
+          }
+          if ($testExitCode) { exit $testExitCode }
       - name: Confirm CI runner has no physical CUDA device
         timeout-minutes: 5
         run: |
@@ -268,6 +280,7 @@ jobs:
             work/vs2022-gpu/CMakeFiles/CMakeConfigureLog.yaml
             work/vs2022-gpu/CMakeCache.txt
             work/vs2022-gpu/Testing/Temporary/LastTest.log
+            work/vs2022-gpu/src/qt/test/test_mining-qt.log
             work/vs2022-gpu/vcpkg-manifest-install.log
           if-no-files-found: warn
           retention-days: 7

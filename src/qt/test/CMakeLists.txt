@@ -71,10 +71,18 @@ if(ENABLE_WALLET)
   import_plugins(test_mining-qt)
   # Retain diagnostics through the large notification burst; heartbeat and
   # lifecycle assertions keep their existing deadlines.
-  add_test(NAME test_mining-qt COMMAND test_mining-qt -maxwarnings 10000)
+  # Keep a durable log: on Windows QtTest routes plain stdout through
+  # OutputDebugString, which CTest does not capture, leaving failed runs with
+  # an empty Output section.
+  add_test(NAME test_mining-qt COMMAND test_mining-qt -maxwarnings 10000
+    -o "${CMAKE_CURRENT_BINARY_DIR}/test_mining-qt.log,txt")
   # Its unchanged publication/heartbeat deadlines measure responsiveness under
   # mining load; unrelated test processes must not consume the same CPU budget.
-  set_tests_properties(test_mining-qt PROPERTIES RUN_SERIAL TRUE)
+  set_tests_properties(test_mining-qt PROPERTIES
+    RUN_SERIAL TRUE
+    ENVIRONMENT "QTEST_FUNCTION_TIMEOUT=1200000"
+    TIMEOUT 1800
+  )
   if(WIN32 AND VCPKG_TARGET_TRIPLET)
     set(plugin_path "$<SHELL_PATH:$<PATH:GET_PARENT_PATH,$<PATH:GET_PARENT_PATH,$<TARGET_PROPERTY:Qt6::QWindowsIntegrationPlugin,LOCATION_$<CONFIG>>>>>")
     set_property(TEST test_mining-qt APPEND PROPERTY ENVIRONMENT_MODIFICATION

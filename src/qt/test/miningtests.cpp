@@ -1227,12 +1227,36 @@ private Q_SLOTS:
         QCOMPARE(session.stats().hashes, uint64_t{0});
         QVERIFY(!session.stats().busy); // Loading a page must never start mining.
         start->click();
-        QTRY_VERIFY_WITH_TIMEOUT(session.stats().hashes > 0, 30000);
+        for (int waited{0}; waited < 30000 && session.stats().hashes == 0; waited += 100) {
+            QTest::qWait(100);
+        }
+        const auto started_stats{session.stats()};
+        QVERIFY2(started_stats.hashes > 0, qPrintable(QStringLiteral(
+            "Solo mining did not start: state=%1 busy=%2 status=%3 destination=%4")
+            .arg(static_cast<int>(started_stats.state))
+            .arg(started_stats.busy)
+            .arg(QString::fromStdString(started_stats.status))
+            .arg(QString::fromStdString(started_stats.destination))));
         QVERIFY(!start->isEnabled());
         QVERIFY(stop->isEnabled());
         QVERIFY(!session.start(&model, 1)); // No duplicate fleet.
         QVERIFY(!session.start(&second_model, 1)); // Across wallets too.
-        QTRY_VERIFY_WITH_TIMEOUT(session.stats().accepted > 0, 120000);
+        for (int waited{0}; waited < 120000 && session.stats().accepted == 0; waited += 100) {
+            QTest::qWait(100);
+        }
+        const auto lifecycle_stats{session.stats()};
+        QVERIFY2(lifecycle_stats.accepted > 0, qPrintable(QStringLiteral(
+            "Solo block was not accepted: state=%1 pow_version=%2 hashes=%3 submitted=%4 "
+            "accepted=%5 rejected=%6 stale=%7 status=%8 destination=%9")
+            .arg(static_cast<int>(lifecycle_stats.state))
+            .arg(static_cast<int>(lifecycle_stats.pow_version))
+            .arg(qulonglong{lifecycle_stats.hashes})
+            .arg(qulonglong{lifecycle_stats.submitted})
+            .arg(qulonglong{lifecycle_stats.accepted})
+            .arg(qulonglong{lifecycle_stats.rejected})
+            .arg(qulonglong{lifecycle_stats.stale})
+            .arg(QString::fromStdString(lifecycle_stats.status))
+            .arg(QString::fromStdString(lifecycle_stats.destination))));
         auto* address{page.findChild<QLabel*>("miningDestination")};
         QVERIFY(address);
         const auto first_destination{session.stats().destination};
