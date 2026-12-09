@@ -251,6 +251,11 @@ jobs:
           $stage = Join-Path $PWD 'work/package-sm50'
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item $exe $stage
+          # Ship the standalone CUDA probe/benchmark so the package can be
+          # validated on real Maxwell hardware without a local toolchain.
+          $gpuCheck = Join-Path $PWD 'work/vs2022-gpu/bin/Release/mercatura-gpu-check.exe'
+          if (!(Test-Path $gpuCheck)) { throw "Expected GPU check executable not found: $gpuCheck" }
+          Copy-Item $gpuCheck $stage
           $installed = Join-Path $PWD 'work/vs2022-gpu/vcpkg_installed/x64-windows'
           $qtDeploy = Get-ChildItem (Join-Path $installed 'tools') -Filter 'windeployqt.exe' -Recurse | Select-Object -First 1
           if (!$qtDeploy) { throw 'windeployqt.exe was not found in the vcpkg Qt tools' }
