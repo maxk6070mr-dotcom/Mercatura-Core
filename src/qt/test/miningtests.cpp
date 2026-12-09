@@ -178,8 +178,8 @@ private Q_SLOTS:
         QVERIFY(payout);
         payout->setCurrentIndex(payout->findData(1));
         const QString reward_key{QStringLiteral("mining/wallet/") + QString::fromStdString(Params().GetConsensus().hashGenesisBlock.ToString()) +
-            "/" + QString::fromStdString(wallet->GetName()) + "/address"};
-        QSettings{}.remove(reward_key);
+            "/" + QString::fromStdString(wallet->GetName()) + "/"};
+        QSettings{}.remove(reward_key + "address");
         unsigned int unlocks{0};
         bool dialog_seen{false};
         bool wallet_removed{false};
@@ -225,8 +225,11 @@ private Q_SLOTS:
         if (model || !dialog_seen) QVERIFY(wallet->IsLocked());
         else wallet->Lock();
         if (action.endsWith("dialog") || (action == "complete" && control == "showMiningDestination")) QVERIFY(dialog_seen);
-        if (action == "complete") QVERIFY(!QSettings{}.value(reward_key).toString().isEmpty());
-        else QVERIFY(QSettings{}.value(reward_key).toString().isEmpty());
+        if (action == "complete") QVERIFY(!QSettings{}.value(reward_key + "address").toString().isEmpty());
+        else QVERIFY(QSettings{}.value(reward_key + "address").toString().isEmpty());
+        // UI tests share QSettings and the empty test wallet name. Leaving the
+        // payout type behind would change later tests' availability default.
+        QSettings{}.remove(reward_key);
         QCoreApplication::processEvents();
         page.reset();
         model.reset();
@@ -440,10 +443,12 @@ private Q_SLOTS:
         std::unique_ptr<const PlatformStyle> style{PlatformStyle::instantiate("other")};
         WalletModel model{interfaces::MakeWallet(context, wallet), client, style.get()};
         MiningSession session{*node};
-        MiningPage page{&model};
-        page.setClientModel(&client); page.setSession(&session);
+        // Start from defaults: a previous test or run may have persisted a
+        // payout preference for this wallet name (empty in tests).
         const QString key{QStringLiteral("mining/wallet/") + QString::fromStdString(Params().GetConsensus().hashGenesisBlock.ToString()) + "/" + QString::fromStdString(model.wallet().getWalletName()) + "/"};
         QSettings{}.remove(key);
+        MiningPage page{&model};
+        page.setClientModel(&client); page.setSession(&session);
         auto* payout{page.findChild<QComboBox*>("miningPayoutType")};
         auto* fresh{page.findChild<QPushButton*>("newMiningDestination")};
         auto* address{page.findChild<QLabel*>("miningDestination")};
