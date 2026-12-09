@@ -214,7 +214,7 @@ jobs:
       - name: Build GUI, CUDA backend and regression tests
         timeout-minutes: 90
         run: |
-          cmake --build work/vs2022-gpu --config Release --parallel 4 --target bitcoin-qt test_bitcoin test_mining-qt mercatura-gpu-check 2>&1 | Tee-Object -FilePath build.log
+          cmake --build work/vs2022-gpu --config Release --parallel 4 --target bitcoin-qt test_bitcoin test_mining-qt mercatura-gpu-check test_mining_app-qt 2>&1 | Tee-Object -FilePath build.log
           $nativeExitCode = $LASTEXITCODE
           if ($nativeExitCode -ne 0) { exit $nativeExitCode }
       - name: Run CPU, CUDA binding, Solo wallet and Qt tests
@@ -294,6 +294,18 @@ jobs:
           path: work/mercatura-v1.0.3-windows-x64-cuda-sm50.zip
           if-no-files-found: error
           retention-days: 14
+      # The end-to-end GUI mining test is a test binary, not part of the
+      # user-facing package. It runs beside mercatura-qt.exe so it can reuse
+      # the already deployed Qt/CRT DLLs.
+      - name: Upload end-to-end GUI mining test
+        uses: actions/upload-artifact@v4
+        with:
+          name: mercatura-sm50-gui-mining-test
+          path: |
+            work/vs2022-gpu/bin/Release/test_mining_app-qt.exe
+            test/mining/qt_restart.py
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload Windows CUDA diagnostics
         if: always()
         uses: actions/upload-artifact@v4
