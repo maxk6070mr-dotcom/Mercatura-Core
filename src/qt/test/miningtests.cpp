@@ -601,25 +601,27 @@ private Q_SLOTS:
         heartbeat.start();
         uint64_t last_hashes{0};
         unsigned int publications{0};
-        QString last_text;
         qint64 last_publication{0}, worst_publication_gap{0};
         QObject observer;
         connect(&session, &MiningSession::changed, &observer, [&] {
             const auto current{session.stats()};
-            if (current.hashes > last_hashes && published->text() != last_text) {
-                if (last_hashes > 0) worst_publication_gap = std::max(worst_publication_gap, clock.elapsed() - last_publication);
-                last_hashes = current.hashes;
-                last_text = published->text();
-                last_publication = clock.elapsed();
-                ++publications;
-            }
+            // MiningSession polls statistics every 500 ms and the page updates
+            // its labels on the same signal. Measure that publication cadence
+            // itself: requiring a textual change makes the gap depend on the
+            // rounded rate string, so one identical label doubles the interval
+            // without any event-loop stall. Hash progress identifies real
+            // statistics ticks and ignores start/stop notifications.
+            if (current.hashes <= last_hashes) return;
+            if (last_hashes > 0) worst_publication_gap = std::max(worst_publication_gap, clock.elapsed() - last_publication);
+            last_hashes = current.hashes;
+            last_publication = clock.elapsed();
+            ++publications;
         });
         // Real SoloWorkProvider, authoritative MercaHash, consensus validation,
         // wallet notifications and MiningPage. No hash/provider test double.
         for (unsigned int cycle{0}; cycle < 3; ++cycle) {
             last_hashes = 0;
             publications = 0;
-            last_text.clear();
             worst_publication_gap = 0;
             const auto begin{clock.elapsed()};
             start->click();
@@ -666,7 +668,7 @@ private Q_SLOTS:
             // The first height-20 cycle mines 22 blocks from genesis to
             // activate MercaWeave. That burst is a synthetic ramp-up rather
             // than steady-state block turnover: on a shared CI runner it can
-            // pause statistics publication while the Qt heartbeat stays
+            // delay one statistics tick while the Qt heartbeat stays
             // responsive. Keep a wide pathological-stall guard for that one
             // cycle and the strict budget for the steady-state cycles.
             const bool warmup{activation == 20 && cycle == 0};
