@@ -623,7 +623,10 @@ private Q_SLOTS:
             worst_publication_gap = 0;
             const auto begin{clock.elapsed()};
             start->click();
-            QTRY_VERIFY_WITH_TIMEOUT(session.stats().accepted >= (activation == 20 && cycle == 0 ? 22U : 2U) && clock.elapsed() - begin >= 2000, 20000);
+            // The height-20 ramp must mine 22 blocks from genesis on one CPU
+            // worker. It reached 12.1s on the slowest CI run observed; keep a
+            // generous scheduling allowance while still failing a real hang.
+            QTRY_VERIFY_WITH_TIMEOUT(session.stats().accepted >= (activation == 20 && cycle == 0 ? 22U : 2U) && clock.elapsed() - begin >= 2000, 60000);
             QVERIFY(publications >= 2);
             QVERIFY(!published->text().isEmpty());
             QVERIFY(session.stats().hashes_per_second_10s > 0);
