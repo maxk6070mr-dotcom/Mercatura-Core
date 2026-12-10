@@ -284,8 +284,8 @@ int main(int argc, char* argv[])
             params.push_back(best);
             params.push_back(2);
             const auto block{app.node().executeRpc("getblock", params, "")};
-            const auto& coinbase{block["tx"].get_array().at(0)};
-            return QString::fromStdString(coinbase["vout"].get_array().at(0)["scriptPubKey"]["type"].get_str());
+            const auto& coinbase{block["tx"].getValues().at(0)};
+            return QString::fromStdString(coinbase["vout"].getValues().at(0)["scriptPubKey"]["type"].get_str());
         };
         QElapsedTimer clock;
         clock.start();
