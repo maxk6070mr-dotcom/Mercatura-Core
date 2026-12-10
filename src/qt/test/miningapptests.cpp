@@ -198,6 +198,16 @@ int main(int argc, char* argv[])
     gArgs.ForceSetArg("-regtest", "1");
     gArgs.ForceSetArg("-mercahashv2height", util::ToString(activation));
     if (qEnvironmentVariableIsSet("MERCATURA_TEST_PQ")) gArgs.ForceSetArg("-pqp2p", "required");
+    const auto mercaweave_height{qEnvironmentVariable("MERCATURA_TEST_MERCAWEAVE_HEIGHT")};
+    if (!mercaweave_height.isEmpty()) {
+        bool ok{false};
+        const int height{mercaweave_height.toInt(&ok)};
+        if (!ok || height < 0) {
+            qCritical("Invalid MERCATURA_TEST_MERCAWEAVE_HEIGHT");
+            return 1;
+        }
+        gArgs.ForceSetArg("-mercaweaveheight", util::ToString(height));
+    }
     if (harder) gArgs.ForceSetArg("-regtestminingstress", "1");
     SelectParams(ChainType::REGTEST);
     if (!supplied_dir.isEmpty()) gArgs.ForceSetArg("-datadir", supplied_dir.toStdString());
@@ -222,6 +232,18 @@ int main(int argc, char* argv[])
     }
     QCoreApplication::setOrganizationName("Mercatura-mining-test");
     QCoreApplication::setApplicationName("Mercatura-close-test");
+    {
+        // The mining page persists the reward address and payout type in
+        // QSettings. This test reuses one regtest genesis hash and wallet name
+        // across runs, so a previous pass (for example one without MercaWeave)
+        // could otherwise pin an incompatible payout address and fail startup.
+        // The test owns this isolated settings namespace; start each run clean.
+        QSettings settings;
+        settings.remove(QStringLiteral("mining/wallet/") +
+            QString::fromStdString(Params().GetConsensus().hashGenesisBlock.ToString()) +
+            QStringLiteral("/v2-close"));
+        settings.sync();
+    }
     QFile record_file{qEnvironmentVariable("MERCATURA_TEST_RECORDS")};
     if (!record_file.fileName().isEmpty() && !record_file.open(QIODevice::WriteOnly | QIODevice::Append)) return 1;
     const auto record = [&](QJsonObject value) {
@@ -244,6 +266,7 @@ int main(int argc, char* argv[])
     int stage{0};
     qint64 stop_due{0}, stop_request{0}, stop_handler{-1}, stop_complete{-1}, stop_dispatch{-1};
     uint64_t qualification_cpu{0}, qualification_gpu{0};
+    QString payout_type;
     qint64 close_handler{-1}, close_complete{-1}, worst_heartbeat{0};
     uint64_t accepted{0};
     int result{1};
@@ -255,6 +278,15 @@ int main(int argc, char* argv[])
         const std::unique_ptr<const NetworkStyle> style{NetworkStyle::instantiate(ChainType::REGTEST)};
         app.setupPlatformStyle();
         app.createWindow(style.get());
+        const auto coinbase_payout_type = [&]() -> QString {
+            const auto best{app.node().executeRpc("getbestblockhash", UniValue{UniValue::VARR}, "").get_str()};
+            UniValue params{UniValue::VARR};
+            params.push_back(best);
+            params.push_back(2);
+            const auto block{app.node().executeRpc("getblock", params, "")};
+            const auto& coinbase{block["tx"].get_array().at(0)};
+            return QString::fromStdString(coinbase["vout"].get_array().at(0)["scriptPubKey"]["type"].get_str());
+        };
         QElapsedTimer clock;
         clock.start();
         qint64 last_tick{clock.elapsed()}, mining_at{0}, close_at{0}, last_record{-500};
@@ -549,13 +581,28 @@ int main(int argc, char* argv[])
                         if (activation == 20 && (stats.pow_version != mercahash::Version::V2 || stats.job_height < 20)) return;
                         if (stats.accepted < (rapid ? 300U : harder ? 1U : 3U) || clock.elapsed() - mining_at < int64_t{seconds} * 1000 || !progress) return;
                         if (hardware->isEnabled()) { qCritical("Running hardware selector permits live mode changes"); app.requestShutdown(); return; }
+                        const auto expected_payout{qEnvironmentVariable("MERCATURA_TEST_EXPECT_PAYOUT")};
+                        if (!expected_payout.isEmpty()) {
+                            try {
+                                payout_type = coinbase_payout_type();
+                            } catch (const std::exception& exception) {
+                                qCritical() << "Coinbase payout inspection failed:" << exception.what();
+                                app.requestShutdown();
+                                return;
+                            }
+                            if (payout_type != expected_payout) {
+                                qCritical() << "Unexpected coinbase payout type" << payout_type << "expected" << expected_payout;
+                                app.requestShutdown();
+                                return;
+                            }
+                        }
                         qualified = true;
                         accepted = stats.accepted;
                         qualification_cpu = stats.cpu_hashes;
                         qualification_gpu = gpu_hashes;
                         record({{"event", "mode_qualified"}, {"mode", mode}, {"mode_index", double(mode_index)},
                             {"accepted", QString::number(accepted)}, {"cpu_hashes", QString::number(qualification_cpu)},
-                            {"gpu_hashes", QString::number(qualification_gpu)}});
+                            {"gpu_hashes", QString::number(qualification_gpu)}, {"payout_type", payout_type}});
                         if (stop_first) {
                             if (rapid) {
                                 if (const auto wallet{core_wallet.lock()}) wallet->ShowProgress("Rapid wallet notification regression", 1);
@@ -591,7 +638,7 @@ int main(int argc, char* argv[])
             (!stop_first || (stop_observed && stop_dispatch < 1000 && stop_handler < 1000 && stop_complete < 1000)) &&
             close_handler >= 0 && close_handler < 1000 && close_complete < 5000 && worst_heartbeat < 1000 ? 0 : 1;
         record({{"event", "result"}, {"result", result}, {"activation", activation}, {"mode", mode}, {"harder", harder},
-            {"workers", int(workers)}, {"accepted", QString::number(accepted)},
+            {"workers", int(workers)}, {"accepted", QString::number(accepted)}, {"payout_type", payout_type},
             {"rapid_wallet", rapid}, {"wallet_verified", wallet_verified}, {"wallet_reopened", reopen_verified},
             {"stop_backlog", double(stop_backlog)}, {"close_backlog", double(close_backlog)},
             {"cpu_hashes", QString::number(qualification_cpu)}, {"gpu_hashes", QString::number(qualification_gpu)},
