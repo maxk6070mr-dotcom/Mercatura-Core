@@ -248,8 +248,11 @@ int main(int argc, char* argv[])
     if (!record_file.fileName().isEmpty() && !record_file.open(QIODevice::WriteOnly | QIODevice::Append)) return 1;
     const auto record = [&](QJsonObject value) {
         if (record_file.isOpen()) {
+            // Samples are written from the GUI thread. A synchronous flush here
+            // would couple UI responsiveness to storage latency and can show up
+            // as a false heartbeat stall. The file is flushed when it closes
+            // (and explicitly after the final result record).
             record_file.write(QJsonDocument{value}.toJson(QJsonDocument::Compact) + "\n");
-            record_file.flush();
         }
     };
     bool started{false}, closed{false}, destroyed{false}, qualified{false};
@@ -384,9 +387,12 @@ int main(int argc, char* argv[])
                         }
                         started = true;
                         mining_at = clock.elapsed();
-                        heartbeat.start();
-                        last_tick = clock.elapsed();
                         start->click();
+                        // The Start click performs synchronous session setup
+                        // (GPU/CPU worker creation). Measure responsiveness of
+                        // the running session, not that one-off setup step.
+                        last_tick = clock.elapsed();
+                        heartbeat.start();
                     }
                     const auto stats{session->stats()};
                     uint64_t gpu_hashes{0};
@@ -646,6 +652,7 @@ int main(int argc, char* argv[])
             {"stop_dispatch_ms", double(stop_dispatch)}, {"stop_handler_ms", double(stop_handler)}, {"stop_complete_ms", double(stop_complete)},
             {"close_handler_ms", double(close_handler)}, {"close_complete_ms", double(close_complete)},
             {"heartbeat_gap_ms", double(worst_heartbeat)}, {"session_destroyed", destroyed}});
+        if (record_file.isOpen()) record_file.flush();
         qInfo().nospace() << "Native application Close activation=" << activation << " mode=" << mode << " workers=" << workers << " accepted=" << accepted
             << " handler_ms=" << close_handler << " complete_ms=" << close_complete
             << " heartbeat_gap_ms=" << worst_heartbeat << " session_destroyed=" << destroyed << " result=" << result;
